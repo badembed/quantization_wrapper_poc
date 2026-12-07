@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tico-poc"
+version = "0.1.0"
+description = "A small example of the TICO quantization workflow"
+requires-python = ">=3.12"
+dependencies = ["numpy", "torch"]
+
+[project.scripts]
+tico-poc = "tico_poc.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
