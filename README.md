@@ -26,3 +26,18 @@ uv run tico-poc observer
    what the observer collected.
 4. Running the block again on `0.700` yields `0.500`. Fake quantization rounds
    the output `0.630` to integer code `1` and dequantizes it back to a float.
+
+## Step 3. Prepare and convert the full model
+
+```bash
+uv run tico-poc ptq
+```
+
+`prepare(model, PTQConfig(...))` copies the floating-point model and gives each
+block its own `QuantLinear` and observer. Each calibration call runs both blocks
+in `CALIB` mode and records their output ranges.
+
+`convert(prepared)` calls the attached PTQ quantizer, which freezes both output
+observers and switches the blocks to `QUANT`. For input `0.700`, the trace shows
+`L1` receiving `0.630` during calibration and `0.500` after conversion. Both
+observers keep the fixed grid from step 2.
