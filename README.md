@@ -41,3 +41,22 @@ in `CALIB` mode and records their output ranges.
 observers and switches the blocks to `QUANT`. For input `0.700`, the trace shows
 `L1` receiving `0.630` during calibration and `0.500` after conversion. Both
 observers keep the fixed grid from step 2.
+
+## Step 4. Run GPTQ and PTQ as separate stages
+
+```bash
+uv run tico-poc separate
+```
+
+1. `prepare(model, GPTQConfig(...))` captures the calibration inputs. During
+   `convert()`, the GPTQ stub rounds the linear weights to a fixed grid with
+   step `0.25` and replays each block with its new weight. Both weights become
+   `1.0`. The input to `L1` for sample `0.700` is still `0.700`.
+2. `prepare(weight_model, PTQConfig(...))` passes the GPTQ weight parameters
+   to each wrapper. The calibration calls collect activation ranges. The
+   second `convert()` freezes the activation observers.
+3. During inference, the output of `L0` is fake-quantized on the activation
+   grid with step `0.5`. The input to `L1` is now `0.500`.
+
+The stub receives the calibration activations of each block. Its fixed grid
+keeps the example predictable while the trace shows how the data flows.

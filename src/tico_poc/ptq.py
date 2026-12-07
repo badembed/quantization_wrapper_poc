@@ -1,9 +1,9 @@
 from copy import deepcopy
 from dataclasses import dataclass
 
-from torch import nn
+from torch import Tensor, nn
 
-from .model import ToyModel
+from .model import BlockTrace, ToyModel
 from .observer import QuantSpec
 from .wrapper import QuantLinear
 
@@ -24,10 +24,19 @@ class PTQQuantizer:
             raise TypeError("PTQ preparation expects plain nn.Linear blocks")
         model = deepcopy(model)
         model.blocks = nn.ModuleList(
-            QuantLinear(block, self.config.activation).train(block.training)
-            for block in model.blocks
+            QuantLinear(
+                block,
+                self.config.activation,
+                weight_qparams=model.weight_qparams.get(index),
+            ).train(block.training)
+            for index, block in enumerate(model.blocks)
         )
         return model
+
+    def calibrate(
+        self, model: ToyModel, x: Tensor, trace: BlockTrace | None
+    ) -> Tensor:
+        return model(x, trace=trace)
 
     def convert(self, model: ToyModel) -> ToyModel:
         for index, block in enumerate(model.blocks):

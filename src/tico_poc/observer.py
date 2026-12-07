@@ -10,15 +10,22 @@ class QParams:
     scale: float
     zero_point: int
 
+    def __post_init__(self) -> None:
+        if not isfinite(self.scale) or self.scale <= 0:
+            raise ValueError("scale must be finite and positive")
+        if not -128 <= self.zero_point <= 127:
+            raise ValueError("zero_point must fit in INT8")
+
+    def fake_quant(self, x: Tensor) -> Tensor:
+        return torch.fake_quantize_per_tensor_affine(
+            x, self.scale, self.zero_point, -128, 127
+        )
+
 
 class FixedScaleObserver:
     """Track the observed range and use a fixed INT8 grid for fake quantization."""
 
     def __init__(self, *, scale: float, zero_point: int) -> None:
-        if not isfinite(scale) or scale <= 0:
-            raise ValueError("scale must be finite and positive")
-        if not -128 <= zero_point <= 127:
-            raise ValueError("zero_point must fit in INT8")
         self._configured_params = QParams(scale, zero_point)
         self.qparams: QParams | None = None
         self.min_value = float("inf")
@@ -42,9 +49,7 @@ class FixedScaleObserver:
     def fake_quant(self, x: Tensor) -> Tensor:
         if self.qparams is None:
             raise RuntimeError("Freeze the observer before fake quantization")
-        return torch.fake_quantize_per_tensor_affine(
-            x, self.qparams.scale, self.qparams.zero_point, -128, 127
-        )
+        return self.qparams.fake_quant(x)
 
 
 @dataclass(frozen=True)
